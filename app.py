@@ -8,8 +8,6 @@ app = Flask(__name__)
 
 
 # ---------- Database connection ----------
-# Connects to the PostGIS database. The password comes from an environment
-# variable so it is never written in the code (the repository is public).
 def get_connection():
     return psycopg2.connect(
         host="localhost",
@@ -26,8 +24,7 @@ def index():
     return render_template("index.html")
 
 
-# ---------- Route 2: nearest facilities (nearest-neighbour search) ----------
-# <-> is PostGIS's fast nearest-neighbour operator (uses the spatial index).
+# Route 2: nearest facilities (nearest-neighbour search)
 # ::geography makes ST_Distance return metres instead of degrees.
 NEAREST_SQL = """
 SELECT
@@ -70,8 +67,6 @@ def nearest():
 
 
 # ---------- Route 3: district boundary ----------
-# The district table is stored in a metric projection (EPSG:32736), so it is
-# converted to WGS84 (EPSG:4326) for the web map, then simplified.
 BOUNDARY_SQL = """
 SELECT ST_AsGeoJSON(
     ST_SimplifyPreserveTopology(
@@ -96,11 +91,7 @@ def boundary():
     return Response(geojson, mimetype="application/json")
 
 
-# ---------- Route 4: underserved areas (buffer and overlay analysis) ----------
-# 1. Convert district and facilities to a metric projection so distances are in metres.
-# 2. Buffer every facility by the chosen distance and merge the circles (ST_Union).
-# 3. Subtract the covered area from the district (ST_Difference) = underserved areas.
-# 4. Return the shape and the percentage of the district it covers.
+#  Route 4: underserved areas (buffer and overlay analysis)
 GAPS_SQL = """
 WITH d AS (
     SELECT ST_Union(ST_Transform(geom, 32736)) AS g
